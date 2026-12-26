@@ -1,0 +1,8 @@
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Personal financial data: never commit
+statements/
+*.pdf
+data/
