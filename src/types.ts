@@ -56,3 +56,60 @@ export interface Filters {
   categories: string[]; // empty = all
   search: string;
 }
+
+/** Something the owner logged by hand because no MoMo statement shows it. */
+export interface Expense {
+  id: string;
+  date: string; // YYYY-MM-DD
+  direction: Direction;
+  category: string;
+  amount: number;
+  note: string;
+  /**
+   * momo-cash: paid with cash withdrawn from MoMo. The withdrawal is already on the
+   *            statement, so this only says what the cash was spent on.
+   * other:     money MoMo never saw (bank, card, cash received by hand).
+   */
+  paidWith: 'momo-cash' | 'other';
+}
+
+export type Bucket = 'needs' | 'wants' | 'savings';
+
+export interface Goal {
+  id: string;
+  name: string;
+  target: number;
+  saved: number;
+  /** What was already saved when the goal was created. */
+  startSaved: number;
+  startDate: string;
+  targetDate: string;
+}
+
+/** Per-category choices. A category without an entry uses the default bucket and no limit. */
+export interface Budget {
+  category: string;
+  bucket: Bucket;
+  /** GHS per month; null = no limit. */
+  limit: number | null;
+}
+
+export interface Plan {
+  /** Expected income per month; null = use the average from past months. */
+  income: number | null;
+  /** Percentages of income, adding up to 100. */
+  split: Record<Bucket, number>;
+  /** The date being saved towards. '' = a year from today. */
+  until: string;
+}
+
+/** Everything the app keeps in its database. */
+export interface StoredData {
+  transactions: Transaction[];
+  rules: Rule[];
+  settings: Settings;
+  expenses: Expense[];
+  goals: Goal[];
+  budgets: Budget[];
+  plan: Plan;
+}

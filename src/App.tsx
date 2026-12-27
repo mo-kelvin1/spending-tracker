@@ -1,8 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
-import type { Filters, Rule, Settings, Transaction } from './types';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { Filters, Rule, Settings, StoredData, Transaction } from './types';
 import { applyRules } from './lib/categorize';
 import { applyFilters } from './lib/analysis';
-import { chrono, loadRules, loadSettings, loadTransactions, saveRules, saveSettings, saveTransactions } from './lib/store';
+import { saveData } from './lib/db';
+import { chrono } from './lib/store';
+import { InstallButton } from './components/pwa';
 import Overview from './views/Overview';
 import Insights from './views/Insights';
 import YearWrap from './views/YearWrap';
@@ -13,6 +15,8 @@ import Patterns from './views/Patterns';
 import Balance from './views/Balance';
 import Transactions from './views/Transactions';
 import Rules from './views/Rules';
+import Plan from './views/Plan';
+import Expenses from './views/Expenses';
 import Import from './views/Import';
 
 export interface ViewProps {
@@ -25,21 +29,36 @@ export interface ViewProps {
   addRule: (r: Rule) => void;
 }
 
-const TABS = ['Overview', 'Year wrap', 'Insights', 'Categories', 'People', 'Loans & fees', 'Patterns', 'Balance', 'Transactions', 'Rules', 'Import'] as const;
+const TABS = ['Overview', 'Plan', 'Expenses', 'Year wrap', 'Insights', 'Categories', 'People', 'Loans & fees', 'Patterns', 'Balance', 'Transactions', 'Rules', 'Import'] as const;
 export type Tab = (typeof TABS)[number];
 
 const EMPTY_FILTERS: Filters = { from: '', to: '', categories: [], search: '' };
 
-export default function App() {
-  const [raw, setRaw] = useState<Transaction[]>(loadTransactions);
-  const [rules, setRules] = useState<Rule[]>(loadRules);
-  const [settings, setSettings] = useState<Settings>(loadSettings);
-  const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS);
-  const [tab, setTab] = useState<Tab>(() => (loadTransactions().length ? 'Overview' : 'Import'));
+/** These work without any statements, and always use all the data rather than the filtered part. */
+const STANDALONE: Tab[] = ['Plan', 'Expenses', 'Rules', 'Import'];
 
-  useEffect(() => saveTransactions(raw), [raw]);
-  useEffect(() => saveRules(rules), [rules]);
-  useEffect(() => saveSettings(settings), [settings]);
+/** State that is written to the database whenever it changes. */
+function useStored<K extends keyof StoredData>(key: K, initial: StoredData[K]) {
+  const [value, setValue] = useState(initial);
+  const saved = useRef(initial);
+  useEffect(() => {
+    if (saved.current === value) return;
+    saved.current = value;
+    saveData(key, value);
+  }, [key, value]);
+  return [value, setValue] as const;
+}
+
+export default function App({ data }: { data: StoredData }) {
+  const [raw, setRaw] = useStored('transactions', data.transactions);
+  const [rules, setRules] = useStored('rules', data.rules);
+  const [settings, setSettings] = useStored('settings', data.settings);
+  const [expenses, setExpenses] = useStored('expenses', data.expenses);
+  const [goals, setGoals] = useStored('goals', data.goals);
+  const [budgets, setBudgets] = useStored('budgets', data.budgets);
+  const [plan, setPlan] = useStored('plan', data.plan);
+  const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS);
+  const [tab, setTab] = useState<Tab>(() => (data.transactions.length ? 'Overview' : data.expenses.length || data.goals.length ? 'Plan' : 'Import'));
 
   const all = useMemo(() => applyRules([...raw].sort(chrono), rules), [raw, rules]);
   const txs = useMemo(() => applyFilters(all, filters), [all, filters]);
@@ -62,8 +81,9 @@ export default function App() {
             <h1>MoMo Spending Tracker</h1>
             <p className="muted small">{all.length ? `${all.length.toLocaleString()} transactions · ${all[0].date} to ${all[all.length - 1].date}` : 'No statements imported yet'}</p>
           </div>
+          <InstallButton />
         </div>
-        {all.length > 0 && tab !== 'Import' && tab !== 'Rules' && (
+        {all.length > 0 && !STANDALONE.includes(tab) && (
           <div className="filters">
             <label>
               From
@@ -104,7 +124,7 @@ export default function App() {
             )}
           </div>
         )}
-        {(filters.categories.length > 0 || filters.search) && tab !== 'Import' && tab !== 'Rules' && (
+        {(filters.categories.length > 0 || filters.search) && !STANDALONE.includes(tab) && (
           <p className="small notice">
             Every tab is filtered to
             {filters.categories.length > 0 && (
@@ -124,7 +144,7 @@ export default function App() {
         )}
         <nav className="tabs">
           {TABS.map((t) => (
-            <button key={t} className={t === tab ? 'active' : ''} onClick={() => setTab(t)} disabled={!all.length && t !== 'Import' && t !== 'Rules'}>
+            <button key={t} className={t === tab ? 'active' : ''} onClick={() => setTab(t)} disabled={!all.length && !STANDALONE.includes(t)}>
               {t}
             </button>
           ))}
@@ -133,6 +153,8 @@ export default function App() {
 
       <main>
         {tab === 'Overview' && <Overview {...props} />}
+        {tab === 'Plan' && <Plan all={all} expenses={expenses} goals={goals} setGoals={setGoals} budgets={budgets} setBudgets={setBudgets} plan={plan} setPlan={setPlan} />}
+        {tab === 'Expenses' && <Expenses all={all} expenses={expenses} setExpenses={setExpenses} />}
         {tab === 'Year wrap' && <YearWrap {...props} />}
         {tab === 'Insights' && <Insights {...props} />}
         {tab === 'Categories' && <Categories {...props} />}
@@ -144,7 +166,7 @@ export default function App() {
         {tab === 'Rules' && <Rules rules={rules} setRules={setRules} all={all} settings={settings} setSettings={setSettings} />}
         {tab === 'Import' && <Import raw={raw} setRaw={setRaw} onDone={() => setTab('Overview')} />}
       </main>
-      <footer className="muted small">All data stays in this browser. Nothing is uploaded.</footer>
+      <footer className="muted small">All data stays on this device. Nothing is uploaded.</footer>
     </div>
   );
 }

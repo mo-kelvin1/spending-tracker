@@ -2,6 +2,8 @@ import { useState } from 'react';
 import type { Transaction } from '../types';
 import { transactionsFromCsv, transactionsToCsv } from '../lib/csv';
 import type { Line } from '../lib/pdf';
+import { backupDb, restoreDb } from '../lib/db';
+import { today } from '../lib/format';
 import { downloadText, mergeTransactions } from '../lib/store';
 import { Card } from '../components/ui';
 
@@ -24,6 +26,27 @@ export default function Import({ raw, setRaw, onDone }: Props) {
   const [busy, setBusy] = useState(false);
   const [password, setPassword] = useState('');
   const [drag, setDrag] = useState(false);
+  const [backupError, setBackupError] = useState('');
+
+  async function backup() {
+    setBackupError('');
+    try {
+      downloadText(`spending-tracker-${today()}.sqlite`, await backupDb(), 'application/vnd.sqlite3');
+    } catch (e) {
+      setBackupError(e instanceof Error ? e.message : String(e));
+    }
+  }
+
+  async function restore(file: File) {
+    if (!window.confirm(`Replace everything in the app with the contents of ${file.name}? What's here now will be lost.`)) return;
+    setBackupError('');
+    try {
+      await restoreDb(new Uint8Array(await file.arrayBuffer()));
+      window.location.reload();
+    } catch (e) {
+      setBackupError(e instanceof Error ? e.message : String(e));
+    }
+  }
 
   async function handle(files: FileList | File[]) {
     setBusy(true);
@@ -112,24 +135,39 @@ export default function Import({ raw, setRaw, onDone }: Props) {
         )}
       </Card>
 
-      <Card title="Your data" sub={`${raw.length.toLocaleString()} transactions stored in this browser.`}>
+      <Card title="Your data" sub={`${raw.length.toLocaleString()} transactions stored on this device. A backup holds everything: transactions, expenses, goals, budgets and rules.`}>
         <div className="row wrap">
+          <button onClick={backup}>Back up everything</button>
+          <label className="button">
+            Restore a backup
+            <input
+              type="file"
+              accept=".sqlite,.db"
+              className="visually-hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = '';
+                if (file) restore(file);
+              }}
+            />
+          </label>
           <button disabled={!raw.length} onClick={() => downloadText('momo-all-transactions.csv', transactionsToCsv(raw))}>
-            Back up as CSV
+            Export transactions as CSV
           </button>
           <button
             className="danger"
             disabled={!raw.length}
             onClick={() => {
-              if (window.confirm('Delete all imported transactions from this browser? Rules are kept.')) {
+              if (window.confirm('Delete all imported transactions from this device? Rules, expenses, goals and budgets are kept.')) {
                 setRaw([]);
                 setLog([]);
               }
             }}
           >
-            Delete all data
+            Delete imported transactions
           </button>
         </div>
+        {backupError && <p className="log bad">{backupError}</p>}
       </Card>
     </div>
   );

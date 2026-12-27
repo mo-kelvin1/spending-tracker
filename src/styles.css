@@ -628,3 +628,147 @@ tbody tr:hover {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+
+/* ---------- Plan and expenses ---------- */
+.button {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 6px 10px;
+  background: var(--panel);
+  cursor: pointer;
+}
+.button:hover {
+  border-color: var(--muted);
+}
+.button:focus-within {
+  outline: 2px solid var(--blue);
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-end;
+}
+.form .field input,
+.form .field select {
+  color: var(--fg);
+  font-size: 14px;
+}
+.form .field input[type='number'] {
+  width: 130px;
+}
+td input[type='number'] {
+  width: 100px;
+  text-align: right;
+}
+.verdict {
+  font-size: 15px;
+  line-height: 1.5;
+  border-left: 3px solid var(--good);
+  padding: 4px 12px;
+}
+.verdict.warn {
+  border-color: var(--bad);
+}
+.meter.over span {
+  background: var(--bad);
+}
+.meter.full {
+  width: 100%;
+  height: 8px;
+  border-radius: 4px;
+}
+.goals {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 16px;
+}
+.goals li {
+  display: grid;
+  gap: 6px;
+}
+.spread {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+}
+.install {
+  margin-left: auto;
+}
+.banner {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 12px;
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+.banner button {
+  background: #fff;
+  color: #000;
+}
+.banner.bad {
+  background: var(--bad);
+  color: #fff;
+}
+.splash {
+  min-height: 80vh;
+  display: grid;
+  gap: 12px;
+  place-content: center;
+  justify-items: center;
+  text-align: center;
+  padding: 20px;
+}
+
+.app {
+  padding-left: max(20px, env(safe-area-inset-left));
+  padding-right: max(20px, env(safe-area-inset-right));
+  padding-bottom: max(40px, env(safe-area-inset-bottom));
+}
+
+@media (max-width: 640px) {
+  .app {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+  /* The header is too tall to keep on a phone screen; only the tabs stay. */
+  .top {
+    display: contents;
+  }
+  .top > * {
+    margin-bottom: 12px;
+  }
+  .tabs {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    background: var(--bg);
+  }
+  .kpis {
+    grid-template-columns: 1fr 1fr;
+  }
+  .kpi strong {
+    font-size: 17px;
+  }
+  /* Smaller text makes iPhones zoom in when a field is tapped. */
+  input,
+  select,
+  .form .field input,
+  .form .field select {
+    font-size: 16px;
+  }
+}
